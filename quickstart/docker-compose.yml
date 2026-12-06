@@ -61,6 +61,7 @@ services:
       WP_ADMIN_EMAIL: ${WP_ADMIN_EMAIL:-admin@example.com}
       RAPIDAPI_KEY: ${RAPIDAPI_KEY:-}
       ADDRESSPERFECT_COUNTRIES: ${ADDRESSPERFECT_COUNTRIES:-DE,AT,CH}
+      ADDRESSPERFECT_MIN_RATING: ${ADDRESSPERFECT_MIN_RATING:-80}
     volumes:
       - wordpress:/var/www/html
       - ../addressperfect-woocommerce:/var/www/html/wp-content/plugins/addressperfect-woocommerce:ro

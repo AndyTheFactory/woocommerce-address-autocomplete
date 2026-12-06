@@ -25,12 +25,14 @@ AddressPerfect for WooCommerce integrates the [AddressPerfect RapidAPI](https://
   * Typing a street before postcode and city searches full addresses and fills street, postcode and city in one go. Once postcode or city is known, street suggestions are limited to that place. A house number you already typed is kept.
   * Keyboard support (Up/Down, Enter, Escape) and ARIA combobox/listbox markup.
 * All API calls go through a nonce-protected AJAX proxy on your server: your RapidAPI key never reaches the browser.
-* Optional server-side validation when the order is placed:
+* Optional server-side validation when the order is placed (classic and block checkout) and when an address is saved in My Account:
+  * address confirmed (Flag 1): stored in the API's spelling;
+  * typo corrected (Flag 2) with an overall rating at or above the *Auto-correct minimum rating*: the corrected street, house number, postcode and city replace the address as entered, in the order and in the customer's saved address. An order note records "Address corrected (rating …): old → new" and the customer sees the corrected address on the order confirmation page;
+  * typo corrected (Flag 2) but rated below the minimum: the order is blocked with "Address not found as entered. Did you mean …?";
   * address not found (Flag 0): the order is blocked with an error message;
-  * address found with corrections (Flag 2): the customer gets a notice with the corrected address, the order is not blocked;
-  * street not found but postcode and city valid (Flag 3): notice, the order is not blocked;
-  * Flag 2 and 3 messages are also saved as an order note;
-  * if the API cannot be reached, the order goes through (fail open).
+  * street not found but postcode and city valid (Flag 3): notice and order note, the order is not blocked;
+  * if the API cannot be reached, the address is stored as entered (fail open).
+* A corrected street line is written as street then number ("Bahnhofstrasse 21"), number first in France ("21 Rue de Rivoli"). A house number the customer put in Address line 2 stays there.
 * House numbers are read from the end of the street line ("Hauptstr. 12a") or from the start ("12 rue de la Paix", tried first for France and Belgium). If the street line has no number and Address line 2 holds only a house number, that is used.
 * Compatible with High-Performance Order Storage (HPOS).
 * Supports 8 European countries out of the box:
@@ -67,13 +69,14 @@ Navigate to **WooCommerce → Settings → AddressPerfect**:
 
 * **RapidAPI Key** – Your personal API key from rapidapi.com.
 * **Enabled Countries** – The countries for which suggestions and validation are active. Other countries are left alone.
-* **Validate Address on Order** – Validate the billing address (and the shipping address when it differs) on the server when the order is placed, as described above.
+* **Validate Address on Order** – Validate the billing address (and the shipping address when it differs) on the server when the order is placed or an address is saved in My Account, as described above.
+* **Auto-correct minimum rating** – 0-100, default 80. Corrections rated lower are not applied; the customer is asked to check the address instead. The rating of each correction is in its order note, to help tune this value.
 
 == Block checkout notes ==
 
 * Suggestions attach to the block checkout's address fields without changing the checkout page; no block needs to be added in the editor.
-* Validation runs in the Store API (`woocommerce_store_api_checkout_update_order_from_request`) before payment. A not-found address returns an error that the checkout block shows above the Place Order button.
-* Flag 2 and 3 notices are always added as order notes. Whether the customer also sees them on the order confirmation page depends on the theme displaying WooCommerce notices there.
+* Validation runs in the Store API (`woocommerce_store_api_checkout_update_order_from_request`) before payment. Corrections are set on the order there, and WooCommerce copies the order address to the customer account. A rejected address returns an error that the checkout block shows above the Place Order button.
+* Corrections are shown on the order confirmation page (`woocommerce_before_thankyou`, classic and block). Flag 3 notices are always added as order notes; whether the customer also sees them depends on the theme displaying WooCommerce notices.
 
 == Adding a New Country ==
 
@@ -103,7 +106,7 @@ Requests are debounced (300 ms), only fire after 2 characters (3 for the full-ad
 
 = What happens if the API is unreachable? =
 
-No suggestions are shown and the customer types the address manually. Server-side validation fails open: the order is allowed through.
+No suggestions are shown and the customer types the address manually. Server-side validation fails open: the order is allowed through with the address as entered.
 
 = Does it work on the registration form? =
 
@@ -111,7 +114,7 @@ No. WooCommerce's registration form has no address fields. Suggestions are avail
 
 = What is removed when I delete the plugin? =
 
-Deleting the plugin from the Plugins screen removes its three options (API key, enabled countries, validation setting).
+Deleting the plugin from the Plugins screen removes its four options (API key, enabled countries, validation setting, minimum rating).
 
 == Changelog ==
 

@@ -12,11 +12,16 @@ class AddressPerfect_Settings {
 	const OPTION_API_KEY          = 'addressperfect_api_key';
 	const OPTION_ENABLED_COUNTRIES = 'addressperfect_enabled_countries';
 	const OPTION_VALIDATE_ON_SAVE  = 'addressperfect_validate_on_save';
+	const OPTION_MIN_RATING        = 'addressperfect_min_rating';
+
+	/** Default for OPTION_MIN_RATING. */
+	const DEFAULT_MIN_RATING = 80;
 
 	public static function init(): void {
 		add_filter( 'woocommerce_settings_tabs_array', [ __CLASS__, 'add_settings_tab' ], 50 );
 		add_action( 'woocommerce_settings_tabs_addressperfect', [ __CLASS__, 'output_settings' ] );
 		add_action( 'woocommerce_update_options_addressperfect', [ __CLASS__, 'save_settings' ] );
+		add_filter( 'woocommerce_admin_settings_sanitize_option_' . self::OPTION_MIN_RATING, [ __CLASS__, 'sanitize_rating' ] );
 	}
 
 	/**
@@ -85,9 +90,18 @@ class AddressPerfect_Settings {
 			[
 				'title'   => __( 'Validate Address on Order', 'addressperfect-woocommerce' ),
 				'type'    => 'checkbox',
-				'desc'    => __( 'Validate the address on the server when the customer places an order (classic and block checkout). The order is blocked only if the address is not found (Flag 0); a corrected address (Flag 2) or an unknown street (Flag 3) is shown as a notice and saved as an order note. If the API is unreachable the order goes through.', 'addressperfect-woocommerce' ),
+				'desc'    => __( 'Validate the address on the server when the customer places an order (classic and block checkout) or saves it in My Account. A corrected address (Flag 2) rated at least the minimum below replaces the address as entered, in the order and in the customer\'s saved address, with an order note. The order is blocked if the address is not found (Flag 0) or the correction is rated below the minimum ("Did you mean ...?"). An unknown street with a valid postcode and city (Flag 3) gives a notice and an order note. If the API is unreachable the address is stored as entered.', 'addressperfect-woocommerce' ),
 				'id'      => self::OPTION_VALIDATE_ON_SAVE,
 				'default' => 'yes',
+			],
+			[
+				'title'             => __( 'Auto-correct minimum rating', 'addressperfect-woocommerce' ),
+				'type'              => 'number',
+				'desc'              => __( '0-100. A corrected address (Flag 2) with an overall rating at or above this value is stored automatically; below it the customer is asked to check the address. Each correction\'s rating is saved in the order note.', 'addressperfect-woocommerce' ),
+				'id'                => self::OPTION_MIN_RATING,
+				'default'           => (string) self::DEFAULT_MIN_RATING,
+				'custom_attributes' => [ 'min' => 0, 'max' => 100, 'step' => 1 ],
+				'css'               => 'width:80px;',
 			],
 			[
 				'type' => 'sectionend',
@@ -122,6 +136,25 @@ class AddressPerfect_Settings {
 	 */
 	public static function is_validate_on_save(): bool {
 		return 'yes' === get_option( self::OPTION_VALIDATE_ON_SAVE, 'yes' );
+	}
+
+	/**
+	 * Minimum RatingOverall (0-100) for applying a Flag 2 correction automatically.
+	 */
+	public static function get_min_rating(): int {
+		return self::sanitize_rating( get_option( self::OPTION_MIN_RATING, self::DEFAULT_MIN_RATING ) );
+	}
+
+	/**
+	 * Clamp a rating to 0-100; anything that is not a number becomes the default.
+	 *
+	 * @param mixed $value
+	 */
+	public static function sanitize_rating( $value ): int {
+		if ( ! is_numeric( $value ) ) {
+			return self::DEFAULT_MIN_RATING;
+		}
+		return max( 0, min( 100, (int) $value ) );
 	}
 
 	/**

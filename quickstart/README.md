@@ -7,7 +7,7 @@ plugin installed, configured and ready to try on the checkout. Needs Docker with
 
 ```bash
 cd woocommerce/quickstart
-cp .env.example .env            # 1. set RAPIDAPI_KEY (and ADDRESSPERFECT_COUNTRIES if not DE,AT,CH)
+cp .env.example .env            # 1. set RAPIDAPI_KEY (and ADDRESSPERFECT_COUNTRIES / ADDRESSPERFECT_MIN_RATING if needed)
 docker compose up -d            # 2. start MariaDB, WordPress and the one-shot `setup` service
 docker compose logs -f setup    # 3. wait for "Setup done." (first run downloads WooCommerce, ~1 min)
 ```
@@ -42,7 +42,20 @@ On the checkout, pick a country from `ADDRESSPERFECT_COUNTRIES` and type in the 
 - Austria: type `1010` in the postcode: the city fills with `Wien`.
 - Arrow keys, Enter and Escape work in every suggestion list.
 - Place an order with a made-up street (e.g. `Fantasiestraße 99`, `10117 Berlin`): it is blocked. A misspelled real
-  street (`Unter den Lindn 1`) goes through, with a notice and an order note showing the corrected address.
+  street (`Unter den Lindn 1`) is stored corrected (`Unter den Linden 1`) in the order and the customer's address, with an
+  order note `Address corrected (rating …): old → new`. If the correction's rating is below `ADDRESSPERFECT_MIN_RATING`
+  (default 80), the checkout asks "Address not found as entered. Did you mean …?" instead.
+
+## Test store with a mocked API
+
+`test/` holds a second store (port 8091, its own compose project and volumes) whose API calls are answered by
+`test/addressperfect-mock-api.php` (a mu-plugin: any `/validateaddress` call returns `Bahnhofstrasse`, `8001`, `Zürich`;
+rating from the option `addressperfect_mock_rating`, default 96). No key needed:
+
+```bash
+docker compose -p addressperfect-woocommerce-test -f docker-compose.yml -f test/docker-compose.test.yml up -d
+docker compose -p addressperfect-woocommerce-test -f docker-compose.yml -f test/docker-compose.test.yml down -v
+```
 
 ## Compare with the classic checkout
 

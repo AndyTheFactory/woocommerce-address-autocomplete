@@ -63,6 +63,8 @@ wp option update addressperfect_api_key "$RAPIDAPI_KEY"
 wp option update addressperfect_enabled_countries \
   "$(echo "$ADDRESSPERFECT_COUNTRIES" | tr -d ' ' | sed 's/,/","/g; s/^/["/; s/$/"]/')" --format=json
 wp option update addressperfect_validate_on_save yes
+# Flag 2 corrections rated at least this (0-100) are stored automatically; lower ones ask "Did you mean ...?".
+wp option update addressperfect_min_rating "${ADDRESSPERFECT_MIN_RATING:-80}"
 
 [ -n "$RAPIDAPI_KEY" ] || echo "WARNING: RAPIDAPI_KEY is empty – autocomplete stays off until you set it (quickstart/.env) and re-run setup."
 

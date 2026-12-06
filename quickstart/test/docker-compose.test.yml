@@ -1,0 +1,19 @@
+# Test-only overlay: a second store on port 8091 whose AddressPerfect API calls are answered by
+# test/addressperfect-mock-api.php (no RapidAPI key or network needed). Runs as its own compose project,
+# so it never touches the quickstart store on 8081:
+#   docker compose -p addressperfect-woocommerce-test -f docker-compose.yml -f test/docker-compose.test.yml up -d
+#   docker compose -p addressperfect-woocommerce-test -f docker-compose.yml -f test/docker-compose.test.yml down -v
+services:
+  wordpress:
+    ports: !override
+      - "8091:80"
+    volumes:
+      - ./test/addressperfect-mock-api.php:/var/www/html/wp-content/mu-plugins/addressperfect-mock-api.php:ro
+
+  setup: # wp-cli sees the mock too
+    volumes:
+      - ./test/addressperfect-mock-api.php:/var/www/html/wp-content/mu-plugins/addressperfect-mock-api.php:ro
+    environment:
+      SITE_URL: http://localhost:8091
+      RAPIDAPI_KEY: mock-key
+      ADDRESSPERFECT_COUNTRIES: DE,AT,CH,FR

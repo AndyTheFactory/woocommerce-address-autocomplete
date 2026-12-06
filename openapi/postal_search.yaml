@@ -1,0 +1,380 @@
+openapi: 3.0.3
+info:
+  title: AddressPerfect German Streets
+  version: 1.0.0
+  description: German address autocomplete and validation API reconstructed from RapidAPI endpoint definitions.
+
+servers:
+  - url: https://addressperfect-german-streets.p.rapidapi.com
+
+security:
+  - RapidAPI: []
+
+components:
+  securitySchemes:
+    RapidAPI:
+      type: apiKey
+      in: header
+      name: X-RapidAPI-Key
+
+  schemas:
+    AddressResponse:
+      type: object
+      properties:
+        Street:
+          type: string
+          nullable: true
+          description: Result street name / shortened version
+        Street_Long:
+          type: string
+          nullable: true
+          description: Result street name / long version
+        Hnr:
+          type: string
+          nullable: true
+          description: Result house number
+        Zipcode:
+          type: string
+          nullable: true
+          description: Result ZIP code
+        City:
+          type: string
+          nullable: true
+          description: Result city name
+        Country:
+          type: string
+          nullable: true
+          description: Result country ISO code
+        HnrValid:
+          type: integer
+          description: House number validity. 0 = invalid/not confirmed, 1 = confirmed.
+        Flag:
+          type: integer
+          description: Numeric validation flag.
+          enum: [0, 1, 2, 3]
+        FlagText:
+          type: string
+          nullable: true
+          description: Text description of validation flag.
+        RatingOverall:
+          type: integer
+          minimum: 0
+          maximum: 100
+        RatingStr:
+          type: integer
+          minimum: 0
+          maximum: 100
+        RatingZIP:
+          type: integer
+          minimum: 0
+          maximum: 100
+        RatingCity:
+          type: integer
+          minimum: 0
+          maximum: 100
+
+    ValidationError:
+      type: object
+      required:
+        - loc
+        - msg
+        - type
+      properties:
+        loc:
+          type: array
+          items:
+            oneOf:
+              - type: string
+              - type: integer
+        msg:
+          type: string
+        type:
+          type: string
+
+    HTTPValidationError:
+      type: object
+      properties:
+        detail:
+          type: array
+          items:
+            $ref: "#/components/schemas/ValidationError"
+
+    ErrorResponse:
+      type: object
+      properties:
+        detail:
+          type: array
+          items:
+            type: object
+            properties:
+              type:
+                type: string
+              loc:
+                type: array
+                items:
+                  type: string
+              msg:
+                type: string
+              input:
+                type: string
+              ctx:
+                type: object
+                properties:
+                  min_length:
+                    type: integer
+              url:
+                type: string
+
+paths:
+  /autocomplete:
+    get:
+      summary: Autocomplete full-text address search
+      description: |
+        Provides unstructured full-text search over German addresses.
+
+        Returns structured address matches ordered by relevance.
+
+        There is no house number validation for this endpoint.
+      parameters:
+        - name: query
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 4
+          example: Elisabeth
+      responses:
+        "200":
+          description: Address autocomplete results
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: array
+                    items:
+                      $ref: "#/components/schemas/AddressResponse"
+                  - $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HTTPValidationError"
+
+  /getziplist:
+    get:
+      summary: Get Zipcode List
+      description: |
+        Get a list of German ZIP codes starting with the provided prefix.
+
+        You can optionally restrict the search with a city.
+
+        If no city is provided, `zip` must be at least 2 characters long.
+        If city is provided, it must be the full city name as returned by `/getcitylist`.
+      parameters:
+        - name: zip
+          in: query
+          required: true
+          schema:
+            type: string
+          example: "807"
+        - name: city
+          in: query
+          required: false
+          schema:
+            type: string
+            nullable: true
+          example: München
+      responses:
+        "200":
+          description: ZIP code list
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: array
+                    items:
+                      type: string
+                  - $ref: "#/components/schemas/ErrorResponse"
+              example:
+                - "80796"
+                - "80797"
+                - "80798"
+                - "80799"
+        "422":
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HTTPValidationError"
+
+  /getcitylist:
+    get:
+      summary: Get Cities List
+      description: |
+        Get a list of German cities for autocomplete.
+
+        You can optionally filter by ZIP code.
+
+        If no ZIP code is provided, city must be at least 2 characters long.
+        ZIP code must be complete; partial ZIP codes are not matched.
+      parameters:
+        - name: city
+          in: query
+          required: true
+          schema:
+            type: string
+          example: Mü
+        - name: zip
+          in: query
+          required: false
+          schema:
+            type: string
+            nullable: true
+          example: "80797"
+      responses:
+        "200":
+          description: City list
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: array
+                    items:
+                      type: string
+                  - $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HTTPValidationError"
+
+  /getstreetlist:
+    get:
+      summary: Get Streetnames List
+      description: |
+        Get a list of German street names.
+
+        If no city or ZIP code is provided, returns country-wide street names starting with the provided prefix.
+
+        Street must be at least 2 characters long.
+      parameters:
+        - name: street
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+          example: Elisab
+        - name: zip
+          in: query
+          required: false
+          schema:
+            type: string
+            nullable: true
+          example: "80797"
+        - name: city
+          in: query
+          required: false
+          schema:
+            type: string
+            nullable: true
+          example: München
+      responses:
+        "200":
+          description: Street name list
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: array
+                    items:
+                      type: string
+                  - $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HTTPValidationError"
+
+  /validateaddress:
+    get:
+      summary: Validate Address
+      description: |
+        Validates and corrects a full German address if possible.
+
+        `Flag` values:
+
+        * `0` - Nothing found, address invalid
+        * `1` - Address found, no correction applied
+        * `2` - Address found, correction applied
+        * `3` - ZIP code and city validated, no correction applied on street
+
+        `HnrValid`:
+
+        * `0` - invalid or not confirmed house number
+        * `1` - confirmed house number
+
+        Rating fields indicate confidence from 0 to 100.
+      parameters:
+        - name: street
+          in: query
+          required: false
+          schema:
+            type: string
+            nullable: true
+          example: Elisabethstr
+        - name: hnr
+          in: query
+          required: false
+          schema:
+            type: string
+            nullable: true
+          example: "52"
+        - name: zip
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 2
+          example: "80796"
+        - name: city
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 2
+          example: Munich
+      responses:
+        "200":
+          description: Validated address response
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: array
+                    items:
+                      $ref: "#/components/schemas/AddressResponse"
+                  - $ref: "#/components/schemas/ErrorResponse"
+              example:
+                Street: Elisabethstr.
+                Street_Long: Elisabethstr.
+                Hnr: "52"
+                Zipcode: "80797"
+                City: München
+                Country: DE
+                HnrValid: 0
+                Flag: 2
+                FlagText: Address Found with corrections
+                RatingOverall: 58
+                RatingStr: 100
+                RatingZIP: 75
+                RatingCity: 0
+        "422":
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HTTPValidationError"

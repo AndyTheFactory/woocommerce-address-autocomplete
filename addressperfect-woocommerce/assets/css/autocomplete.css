@@ -1,0 +1,56 @@
+/**
+ * AddressPerfect WooCommerce – autocomplete dropdown styles
+ */
+
+.addressperfect-dropdown {
+	position: absolute;
+	z-index: 9999;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	background: #fff;
+	border: 1px solid #ccc;
+	border-top: none;
+	border-radius: 0 0 4px 4px;
+	box-shadow: 0 4px 8px rgba( 0, 0, 0, 0.12 );
+	max-height: 220px;
+	overflow-y: auto;
+	min-width: 200px;
+	/* Align with the input that precedes this list */
+	width: 100%;
+	box-sizing: border-box;
+}
+
+.addressperfect-dropdown li {
+	padding: 8px 12px;
+	cursor: pointer;
+	font-size: 0.95em;
+	color: #333;
+	border-bottom: 1px solid #f0f0f0;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.addressperfect-dropdown li:last-child {
+	border-bottom: none;
+}
+
+.addressperfect-dropdown li:hover,
+.addressperfect-dropdown li:focus {
+	background-color: #f5f5f5;
+	color: #000;
+}
+
+/* Ensure the input wrapper is positioned so the dropdown anchors correctly */
+.woocommerce-billing-fields__field-wrapper,
+.woocommerce-shipping-fields__field-wrapper,
+.woocommerce-address-fields__field-wrapper {
+	position: relative;
+}
+
+/* Individual form row – needed so the absolute dropdown stacks correctly */
+.woocommerce-checkout .form-row,
+.woocommerce-address-fields .form-row {
+	position: relative;
+}

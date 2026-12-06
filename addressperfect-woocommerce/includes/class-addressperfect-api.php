@@ -45,7 +45,7 @@ class AddressPerfect_API {
 	/**
 	 * Full-text address autocomplete.
 	 *
-	 * @param string $query At least 4 characters.
+	 * @param string $query At least 2 characters.
 	 * @return array|WP_Error
 	 */
 	public function autocomplete( string $query ) {
@@ -164,10 +164,12 @@ class AddressPerfect_API {
 			return $host;
 		}
 
-		$url = add_query_arg(
-			array_map( 'rawurlencode', $params ),
-			'https://' . $host . $path
-		);
+		// Encode exactly once (RFC 3986): add_query_arg() on pre-encoded values
+		// would double-encode non-ASCII input such as "Straße".
+		$url = 'https://' . $host . $path;
+		if ( $params ) {
+			$url .= '?' . http_build_query( $params, '', '&', PHP_QUERY_RFC3986 );
+		}
 
 		$response = wp_remote_get(
 			$url,
@@ -176,7 +178,7 @@ class AddressPerfect_API {
 				'headers' => [
 					'x-rapidapi-key'  => $this->api_key,
 					'x-rapidapi-host' => $host,
-					'Content-Type'    => 'application/json',
+					'Accept'          => 'application/json',
 				],
 			]
 		);
@@ -185,20 +187,64 @@ class AddressPerfect_API {
 			return $response;
 		}
 
-		$code = wp_remote_retrieve_response_code( $response );
-		$body = wp_remote_retrieve_body( $response );
+		$code    = (int) wp_remote_retrieve_response_code( $response );
+		$decoded = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+		$is_json = JSON_ERROR_NONE === json_last_error();
 
-		$decoded = json_decode( $body, true );
-
-		if ( json_last_error() !== JSON_ERROR_NONE ) {
-			return new WP_Error( 'addressperfect_json_error', __( 'AddressPerfect: invalid JSON response.', 'addressperfect-woocommerce' ) );
+		if ( $code < 200 || $code >= 300 ) {
+			return new WP_Error(
+				'addressperfect_api_error',
+				self::error_message( $code, $is_json ? $decoded : null, (string) wp_remote_retrieve_response_message( $response ) ),
+				[ 'status' => $code ]
+			);
 		}
 
-		if ( $code >= 400 ) {
-			$message = isset( $decoded['message'] ) ? $decoded['message'] : wp_remote_retrieve_response_message( $response );
-			return new WP_Error( 'addressperfect_api_error', $message, [ 'status' => $code ] );
+		if ( ! $is_json || ! is_array( $decoded ) ) {
+			return new WP_Error( 'addressperfect_invalid_response', __( 'AddressPerfect: invalid response from the API.', 'addressperfect-woocommerce' ), [ 'status' => $code ] );
 		}
 
 		return $decoded;
+	}
+
+	/**
+	 * Normalise the API's error shapes into one message:
+	 * {"detail": "..."}, {"detail": [{"msg": "..."}]} (422),
+	 * {"code", "message", "description"} (503), or a non-JSON body.
+	 *
+	 * @param int        $code    HTTP status.
+	 * @param mixed      $body    Decoded JSON body, or null when not JSON.
+	 * @param string     $reason  HTTP reason phrase.
+	 * @return string
+	 */
+	private static function error_message( int $code, $body, string $reason ): string {
+		$message = '';
+
+		if ( is_array( $body ) ) {
+			if ( isset( $body['detail'] ) && is_string( $body['detail'] ) ) {
+				$message = $body['detail'];
+			} elseif ( isset( $body['detail'] ) && is_array( $body['detail'] ) ) {
+				$parts = [];
+				foreach ( $body['detail'] as $item ) {
+					if ( is_array( $item ) && isset( $item['msg'] ) && is_string( $item['msg'] ) ) {
+						$parts[] = $item['msg'];
+					} elseif ( is_string( $item ) ) {
+						$parts[] = $item;
+					}
+				}
+				$message = implode( '; ', $parts );
+			} elseif ( isset( $body['message'] ) && is_string( $body['message'] ) ) {
+				$message = $body['message'];
+				if ( ! empty( $body['description'] ) && is_string( $body['description'] ) ) {
+					$message .= ': ' . $body['description'];
+				}
+			}
+		}
+
+		if ( '' === $message ) {
+			$message = '' !== $reason ? $reason : __( 'Unknown error', 'addressperfect-woocommerce' );
+		}
+
+		/* translators: 1: HTTP status code, 2: error message */
+		return sprintf( __( 'AddressPerfect API error (HTTP %1$d): %2$s', 'addressperfect-woocommerce' ), $code, $message );
 	}
 }

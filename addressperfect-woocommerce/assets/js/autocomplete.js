@@ -1,341 +1,437 @@
 /**
- * AddressPerfect WooCommerce – frontend autocomplete
+ * AddressPerfect WooCommerce – frontend autocomplete.
  *
- * Works with the WooCommerce default checkout form selectors.
- * All API calls are proxied through wp-admin/admin-ajax.php so the RapidAPI
- * key is never exposed to the browser.
+ * One script for the classic checkout (#billing_postcode), the block checkout
+ * (#billing-postcode, rendered by React) and My Account -> Edit Address.
+ *
+ * - Listeners are delegated on `document` and bound once, so fields that
+ *   WooCommerce or React re-render keep working without re-binding.
+ * - Values are written through the native value setter plus input/change
+ *   events, which both React (block checkout) and jQuery (classic checkout)
+ *   observe.
+ * - All API calls go through admin-ajax.php; the RapidAPI key stays on the
+ *   server.
  */
-/* global addressPerfectConfig, jQuery */
-( function ( $ ) {
+/* global addressPerfectConfig */
+( function () {
 	'use strict';
 
-	/** Minimum number of characters before a request fires */
-	const MIN_LENGTH = addressPerfectConfig.minQueryLength || 2;
-
-	/** Debounce delay in milliseconds */
+	const config = window.addressPerfectConfig || {};
+	const MIN_LENGTH = config.minQueryLength || 2;
+	const AUTOCOMPLETE_MIN_LENGTH = 3;
 	const DEBOUNCE_MS = 300;
+	const LEADING_HNR_COUNTRIES = [ 'FR', 'BE' ];
+	const HNR = '\\d+(?:\\s?[a-zA-Z]|bis|ter|quater)?(?:\\s?[\\/-]\\s?\\d+[a-zA-Z]?)?';
 
-	/** Currently-selected country for the billing/shipping form */
-	let billingCountry  = '';
-	let shippingCountry = '';
+	/** Matches billing_postcode, shipping-address_1, ... → [ , type, sep, field ] */
+	const FIELD_ID = /^(billing|shipping)([_-])(postcode|city|address_1)$/;
 
 	// -------------------------------------------------------------------------
-	// Utility helpers
+	// Field helpers
 	// -------------------------------------------------------------------------
 
-	/**
-	 * Simple debounce factory.
-	 * @param {Function} fn
-	 * @param {number}   delay
-	 * @returns {Function}
-	 */
-	function debounce( fn, delay ) {
-		let timer;
-		return function ( ...args ) {
-			clearTimeout( timer );
-			timer = setTimeout( () => fn.apply( this, args ), delay );
-		};
+	function fieldInfo( el ) {
+		if ( ! el || el.tagName !== 'INPUT' || ! el.id ) {
+			return null;
+		}
+		const m = FIELD_ID.exec( el.id );
+		return m ? { type: m[ 1 ], sep: m[ 2 ], field: m[ 3 ] } : null;
 	}
 
-	/**
-	 * Return true when the given country code is in the enabled list.
-	 * @param {string} code
-	 * @returns {boolean}
-	 */
-	function isEnabled( code ) {
-		return (
-			code &&
-			Array.isArray( addressPerfectConfig.enabledCountries ) &&
-			addressPerfectConfig.enabledCountries.indexOf( code.toUpperCase() ) !== -1
-		);
+	function sibling( info, name ) {
+		return document.getElementById( info.type + info.sep + name );
 	}
 
-	/**
-	 * POST to the AJAX proxy and return a Promise resolving to the data array.
-	 * @param {string} action
-	 * @param {Object} params
-	 * @returns {Promise<Array>}
-	 */
-	function apiRequest( action, params ) {
-		return $.ajax( {
-			url:    addressPerfectConfig.ajaxUrl,
-			method: 'GET',
-			data:   Object.assign( {}, params, {
-				action: action,
-				nonce:  addressPerfectConfig.nonce,
-			} ),
-		} ).then( function ( response ) {
-			if ( response && response.success ) {
-				return response.data;
+	function siblingValue( info, name ) {
+		const el = sibling( info, name );
+		return el ? el.value.trim() : '';
+	}
+
+	/** Country of the address group: block store first, then the DOM field. */
+	function countryFor( info ) {
+		try {
+			const store = window.wp && window.wp.data && window.wp.data.select( 'wc/store/cart' );
+			if ( store && info.sep === '-' ) {
+				const data = store.getCustomerData();
+				const address = data && data[ info.type + 'Address' ];
+				if ( address && address.country ) {
+					return address.country.toUpperCase();
+				}
 			}
-			return [];
-		} ).catch( function () {
-			return [];
-		} );
+		} catch ( e ) {
+			// Store not registered on this page: fall through to the DOM.
+		}
+		const el = sibling( info, 'country' );
+		const value = el ? String( el.value || '' ).trim().toUpperCase() : '';
+		return /^[A-Z]{2}$/.test( value ) ? value : '';
+	}
+
+	function isEnabled( country ) {
+		return !! country && ( config.enabledCountries || [] ).indexOf( country ) !== -1;
+	}
+
+	/** Write a value so that React and jQuery listeners both see the change. */
+	function setValue( el, value ) {
+		if ( ! el || el.value === value ) {
+			return;
+		}
+		const setter = Object.getOwnPropertyDescriptor( window.HTMLInputElement.prototype, 'value' ).set;
+		setter.call( el, value );
+		el.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+		el.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+	}
+
+	/** Split "Hauptstr. 12" / "12 rue de la Paix" into street + house number. */
+	function splitStreet( value, country ) {
+		const v = value.trim().replace( /\s+/g, ' ' );
+		const trailing = new RegExp( '^(.*\\D)\\s*,?\\s+(' + HNR + ')$' );
+		const leading = new RegExp( '^(' + HNR + ')\\s*,?\\s+(\\D.*)$', 'i' );
+		const leadingFirst = LEADING_HNR_COUNTRIES.indexOf( country ) !== -1;
+		const order = leadingFirst ? [ 'leading', 'trailing' ] : [ 'trailing', 'leading' ];
+
+		for ( const kind of order ) {
+			const m = ( kind === 'leading' ? leading : trailing ).exec( v );
+			if ( m ) {
+				return kind === 'leading'
+					? { street: m[ 2 ], hnr: m[ 1 ], leading: true }
+					: { street: m[ 1 ], hnr: m[ 2 ], leading: false };
+			}
+		}
+		return { street: v, hnr: '', leading: leadingFirst };
+	}
+
+	function joinStreet( street, hnr, leading ) {
+		if ( ! hnr ) {
+			return street;
+		}
+		return leading ? hnr + ' ' + street : street + ' ' + hnr;
 	}
 
 	// -------------------------------------------------------------------------
-	// Dropdown widget
+	// AJAX
 	// -------------------------------------------------------------------------
 
-	/**
-	 * Show a dropdown list below the given input.
-	 * @param {jQuery} $input
-	 * @param {string[]} items
-	 * @param {Function} onSelect  Called with the selected string value.
-	 */
-	function showDropdown( $input, items, onSelect ) {
-		removeDropdown( $input );
+	const controllers = new WeakMap();
 
-		if ( ! items || ! items.length ) {
+	/**
+	 * GET the AJAX proxy. Aborts the previous request for the same input so a
+	 * slow, stale response never overwrites a newer one.
+	 */
+	function apiRequest( input, action, params ) {
+		const previous = controllers.get( input );
+		if ( previous ) {
+			previous.abort();
+		}
+		const controller = new AbortController();
+		controllers.set( input, controller );
+
+		const query = new URLSearchParams( { action: action, nonce: config.nonce } );
+		Object.keys( params ).forEach( function ( key ) {
+			if ( params[ key ] ) {
+				query.set( key, params[ key ] );
+			}
+		} );
+
+		return fetch( config.ajaxUrl + '?' + query.toString(), {
+			credentials: 'same-origin',
+			signal: controller.signal,
+		} )
+			.then( function ( response ) {
+				return response.ok ? response.json() : null;
+			} )
+			.then( function ( body ) {
+				return body && body.success && Array.isArray( body.data ) ? body.data : [];
+			} )
+			.catch( function ( err ) {
+				return err && err.name === 'AbortError' ? null : [];
+			} );
+	}
+
+	// -------------------------------------------------------------------------
+	// Dropdown (one open at a time, attached to <body> so React never sees it)
+	// -------------------------------------------------------------------------
+
+	const LIST_ID = 'addressperfect-listbox';
+	let open = null; // { input, list, items, onSelect, active }
+
+	function closeDropdown() {
+		if ( ! open ) {
+			return;
+		}
+		open.list.remove();
+		open.input.setAttribute( 'aria-expanded', 'false' );
+		open.input.removeAttribute( 'aria-activedescendant' );
+		open.input.removeAttribute( 'aria-controls' );
+		open = null;
+	}
+
+	function position( input, list ) {
+		const rect = input.getBoundingClientRect();
+		list.style.top = rect.bottom + window.scrollY + 'px';
+		list.style.left = rect.left + window.scrollX + 'px';
+		list.style.width = rect.width + 'px';
+	}
+
+	/**
+	 * @param {HTMLInputElement} input
+	 * @param {Array<{label: string, value: *}>} items
+	 * @param {Function} onSelect called with the chosen item's value
+	 */
+	function showDropdown( input, items, onSelect ) {
+		closeDropdown();
+		if ( ! items.length || document.activeElement !== input ) {
 			return;
 		}
 
-		const $list = $( '<ul class="addressperfect-dropdown"></ul>' );
+		const list = document.createElement( 'ul' );
+		list.id = LIST_ID;
+		list.className = 'addressperfect-dropdown';
+		list.setAttribute( 'role', 'listbox' );
+		list.setAttribute( 'aria-label', ( config.i18n && config.i18n.suggestions ) || 'Suggestions' );
 
-		items.forEach( function ( item ) {
-			const label = typeof item === 'object' ? formatAddressItem( item ) : String( item );
-			$( '<li>' )
-				.text( label )
-				.data( 'value', item )
-				.on( 'mousedown', function ( e ) {
-					e.preventDefault(); // keep focus on input
-					onSelect( item );
-					removeDropdown( $input );
+		items.forEach( function ( item, index ) {
+			const li = document.createElement( 'li' );
+			li.id = LIST_ID + '-' + index;
+			li.setAttribute( 'role', 'option' );
+			li.setAttribute( 'aria-selected', 'false' );
+			li.textContent = item.label;
+			li.addEventListener( 'mousedown', function ( e ) {
+				e.preventDefault(); // keep focus on the input
+				choose( index );
+			} );
+			list.appendChild( li );
+		} );
+
+		// Keep focus in the input when the scrollbar is dragged.
+		list.addEventListener( 'mousedown', function ( e ) {
+			e.preventDefault();
+		} );
+
+		document.body.appendChild( list );
+		position( input, list );
+
+		input.setAttribute( 'aria-expanded', 'true' );
+		input.setAttribute( 'aria-controls', LIST_ID );
+		open = { input: input, list: list, items: items, onSelect: onSelect, active: -1 };
+	}
+
+	function setActive( index ) {
+		const options = open.list.children;
+		if ( open.active >= 0 && options[ open.active ] ) {
+			options[ open.active ].setAttribute( 'aria-selected', 'false' );
+			options[ open.active ].classList.remove( 'is-active' );
+		}
+		open.active = index;
+		if ( index < 0 ) {
+			open.input.removeAttribute( 'aria-activedescendant' );
+			return;
+		}
+		const li = options[ index ];
+		li.setAttribute( 'aria-selected', 'true' );
+		li.classList.add( 'is-active' );
+		li.scrollIntoView( { block: 'nearest' } );
+		open.input.setAttribute( 'aria-activedescendant', li.id );
+	}
+
+	function choose( index ) {
+		const current = open;
+		closeDropdown();
+		current.onSelect( current.items[ index ].value );
+	}
+
+	// -------------------------------------------------------------------------
+	// Per-field behaviour
+	// -------------------------------------------------------------------------
+
+	function onPostcode( input, info, country, value ) {
+		apiRequest( input, 'addressperfect_zip_list', {
+			country: country,
+			zip: value,
+			city: siblingValue( info, 'city' ),
+		} ).then( function ( zips ) {
+			if ( zips === null ) {
+				return;
+			}
+			showDropdown( input, zips.map( toItem ), function ( zip ) {
+				setValue( input, zip );
+				fillCityForZip( info, country, zip );
+			} );
+		} );
+	}
+
+	/** Picking a ZIP fills the city when the ZIP belongs to exactly one city. */
+	function fillCityForZip( info, country, zip ) {
+		const city = sibling( info, 'city' );
+		if ( ! city ) {
+			return;
+		}
+		apiRequest( city, 'addressperfect_city_list', { country: country, zip: zip } ).then( function ( cities ) {
+			if ( cities && cities.length === 1 ) {
+				setValue( city, cities[ 0 ] );
+			}
+		} );
+	}
+
+	function onCity( input, info, country, value ) {
+		apiRequest( input, 'addressperfect_city_list', {
+			country: country,
+			city: value,
+			zip: siblingValue( info, 'postcode' ),
+		} ).then( function ( cities ) {
+			if ( cities === null ) {
+				return;
+			}
+			showDropdown( input, cities.map( toItem ), function ( city ) {
+				setValue( input, city );
+			} );
+		} );
+	}
+
+	/**
+	 * Street field: with postcode or city known, suggest street names in that
+	 * place; otherwise run the full-address autocomplete and fill
+	 * street, postcode and city from the chosen address.
+	 */
+	function onStreet( input, info, country, value ) {
+		const parts = splitStreet( value, country );
+		const zip = siblingValue( info, 'postcode' );
+		const city = siblingValue( info, 'city' );
+
+		if ( parts.street.length < MIN_LENGTH ) {
+			closeDropdown();
+			return;
+		}
+
+		if ( zip || city ) {
+			apiRequest( input, 'addressperfect_street_list', {
+				country: country,
+				street: parts.street,
+				zip: zip,
+				city: city,
+			} ).then( function ( streets ) {
+				if ( streets === null ) {
+					return;
+				}
+				showDropdown( input, streets.map( toItem ), function ( street ) {
+					setValue( input, joinStreet( street, parts.hnr, parts.leading ) );
+				} );
+			} );
+			return;
+		}
+
+		if ( parts.street.length < AUTOCOMPLETE_MIN_LENGTH ) {
+			closeDropdown();
+			return;
+		}
+
+		apiRequest( input, 'addressperfect_autocomplete', { country: country, query: parts.street } ).then( function ( addresses ) {
+			if ( addresses === null ) {
+				return;
+			}
+			const items = addresses
+				.filter( function ( a ) {
+					return a && ( a.Street || a.Street_Long );
 				} )
-				.appendTo( $list );
-		} );
-
-		$input
-			.attr( 'autocomplete', 'off' )
-			.after( $list );
-	}
-
-	function removeDropdown( $input ) {
-		$input.next( '.addressperfect-dropdown' ).remove();
-	}
-
-	/**
-	 * Format a full AddressResponse object into a human-readable string.
-	 * @param {Object} item
-	 * @returns {string}
-	 */
-	function formatAddressItem( item ) {
-		const parts = [];
-		if ( item.Street )  parts.push( item.Street );
-		if ( item.Hnr )     parts.push( item.Hnr );
-		if ( item.Zipcode ) parts.push( item.Zipcode );
-		if ( item.City )    parts.push( item.City );
-		return parts.join( ', ' );
-	}
-
-	// -------------------------------------------------------------------------
-	// Per-field autocomplete bindings
-	// -------------------------------------------------------------------------
-
-	/**
-	 * Attach ZIP autocomplete to a postcode field.
-	 * @param {jQuery} $zip
-	 * @param {Function} getCountry
-	 * @param {Function} getCity
-	 * @param {Function} setCity
-	 */
-	function bindZipField( $zip, getCountry, getCity, setCity ) {
-		$zip.on(
-			'input',
-			debounce( function () {
-				const country = getCountry();
-				if ( ! isEnabled( country ) ) return;
-				const val = $zip.val().trim();
-				if ( val.length < MIN_LENGTH ) { removeDropdown( $zip ); return; }
-
-				apiRequest( 'addressperfect_zip_list', {
-					country: country,
-					zip:     val,
-					city:    getCity(),
-				} ).then( function ( items ) {
-					showDropdown( $zip, items, function ( selected ) {
-						$zip.val( selected ).trigger( 'change' );
-					} );
+				.map( function ( a ) {
+					const street = a.Street_Long || a.Street;
+					return {
+						label: street + ', ' + [ a.Zipcode, a.City ].filter( Boolean ).join( ' ' ),
+						value: { street: street, zip: a.Zipcode || '', city: a.City || '' },
+					};
 				} );
-			}, DEBOUNCE_MS )
-		).on( 'blur', function () { setTimeout( () => removeDropdown( $zip ), 200 ); } );
-	}
-
-	/**
-	 * Attach city autocomplete.
-	 * @param {jQuery} $city
-	 * @param {Function} getCountry
-	 * @param {Function} getZip
-	 */
-	function bindCityField( $city, getCountry, getZip ) {
-		$city.on(
-			'input',
-			debounce( function () {
-				const country = getCountry();
-				if ( ! isEnabled( country ) ) return;
-				const val = $city.val().trim();
-				if ( val.length < MIN_LENGTH ) { removeDropdown( $city ); return; }
-
-				apiRequest( 'addressperfect_city_list', {
-					country: country,
-					city:    val,
-					zip:     getZip(),
-				} ).then( function ( items ) {
-					showDropdown( $city, items, function ( selected ) {
-						$city.val( selected ).trigger( 'change' );
-					} );
-				} );
-			}, DEBOUNCE_MS )
-		).on( 'blur', function () { setTimeout( () => removeDropdown( $city ), 200 ); } );
-	}
-
-	/**
-	 * Attach street autocomplete.
-	 * @param {jQuery} $street
-	 * @param {Function} getCountry
-	 * @param {Function} getZip
-	 * @param {Function} getCity
-	 */
-	function bindStreetField( $street, getCountry, getZip, getCity ) {
-		$street.on(
-			'input',
-			debounce( function () {
-				const country = getCountry();
-				if ( ! isEnabled( country ) ) return;
-				const val = $street.val().trim();
-				if ( val.length < MIN_LENGTH ) { removeDropdown( $street ); return; }
-
-				apiRequest( 'addressperfect_street_list', {
-					country: country,
-					street:  val,
-					zip:     getZip(),
-					city:    getCity(),
-				} ).then( function ( items ) {
-					showDropdown( $street, items, function ( selected ) {
-						$street.val( selected ).trigger( 'change' );
-					} );
-				} );
-			}, DEBOUNCE_MS )
-		).on( 'blur', function () { setTimeout( () => removeDropdown( $street ), 200 ); } );
-	}
-
-	// -------------------------------------------------------------------------
-	// Checkout page wiring
-	// -------------------------------------------------------------------------
-
-	function bindCheckout() {
-		// ------ BILLING ------
-		const $billingCountrySelect = $( '#billing_country' );
-		const $billingZip    = $( '#billing_postcode' );
-		const $billingCity   = $( '#billing_city' );
-		const $billingStreet = $( '#billing_address_1' );
-
-		billingCountry = $billingCountrySelect.val() || '';
-
-		$billingCountrySelect.on( 'change', function () {
-			billingCountry = $( this ).val() || '';
+			showDropdown( input, items, function ( a ) {
+				setValue( input, joinStreet( a.street, parts.hnr, parts.leading ) );
+				setValue( sibling( info, 'postcode' ), a.zip );
+				setValue( sibling( info, 'city' ), a.city );
+				input.focus();
+			} );
 		} );
-
-		if ( $billingZip.length ) {
-			bindZipField(
-				$billingZip,
-				() => billingCountry,
-				() => $billingCity.val(),
-				( v ) => $billingCity.val( v )
-			);
-		}
-		if ( $billingCity.length ) {
-			bindCityField( $billingCity, () => billingCountry, () => $billingZip.val() );
-		}
-		if ( $billingStreet.length ) {
-			bindStreetField(
-				$billingStreet,
-				() => billingCountry,
-				() => $billingZip.val(),
-				() => $billingCity.val()
-			);
-		}
-
-		// ------ SHIPPING ------
-		const $shippingCountrySelect = $( '#shipping_country' );
-		const $shippingZip    = $( '#shipping_postcode' );
-		const $shippingCity   = $( '#shipping_city' );
-		const $shippingStreet = $( '#shipping_address_1' );
-
-		shippingCountry = $shippingCountrySelect.val() || '';
-
-		$shippingCountrySelect.on( 'change', function () {
-			shippingCountry = $( this ).val() || '';
-		} );
-
-		if ( $shippingZip.length ) {
-			bindZipField(
-				$shippingZip,
-				() => shippingCountry,
-				() => $shippingCity.val(),
-				( v ) => $shippingCity.val( v )
-			);
-		}
-		if ( $shippingCity.length ) {
-			bindCityField( $shippingCity, () => shippingCountry, () => $shippingZip.val() );
-		}
-		if ( $shippingStreet.length ) {
-			bindStreetField(
-				$shippingStreet,
-				() => shippingCountry,
-				() => $shippingZip.val(),
-				() => $shippingCity.val()
-			);
-		}
 	}
 
-	// -------------------------------------------------------------------------
-	// Registration / My Account page wiring
-	// -------------------------------------------------------------------------
-
-	function bindRegistration() {
-		// WooCommerce My Account registration does not have address fields by
-		// default; address fields appear in the "Edit Address" sub-page.
-		// We reuse the same selectors WooCommerce generates for that form.
-		const $countrySelect = $( '#billing_country, #shipping_country' ).first();
-		const $zip    = $( '#billing_postcode, #shipping_postcode' ).first();
-		const $city   = $( '#billing_city, #shipping_city' ).first();
-		const $street = $( '#billing_address_1, #shipping_address_1' ).first();
-
-		let country = $countrySelect.val() || '';
-
-		$countrySelect.on( 'change', function () {
-			country = $( this ).val() || '';
-		} );
-
-		if ( $zip.length ) {
-			bindZipField( $zip, () => country, () => $city.val(), ( v ) => $city.val( v ) );
-		}
-		if ( $city.length ) {
-			bindCityField( $city, () => country, () => $zip.val() );
-		}
-		if ( $street.length ) {
-			bindStreetField( $street, () => country, () => $zip.val(), () => $city.val() );
-		}
+	function toItem( value ) {
+		return { label: String( value ), value: String( value ) };
 	}
 
+	const HANDLERS = { postcode: onPostcode, city: onCity, address_1: onStreet };
+
 	// -------------------------------------------------------------------------
-	// Boot
+	// Delegated listeners (bound once)
 	// -------------------------------------------------------------------------
 
-	$( function () {
-		if ( $( 'form.woocommerce-checkout' ).length ) {
-			bindCheckout();
+	const timers = new WeakMap();
 
-			// Re-bind after WooCommerce refreshes the checkout (e.g. after applying
-			// a coupon or changing shipping method).
-			$( document.body ).on( 'updated_checkout', bindCheckout );
+	document.addEventListener( 'focusin', function ( e ) {
+		const info = fieldInfo( e.target );
+		if ( ! info ) {
+			return;
+		}
+		e.target.setAttribute( 'role', 'combobox' );
+		e.target.setAttribute( 'aria-autocomplete', 'list' );
+		e.target.setAttribute( 'aria-expanded', 'false' );
+	} );
+
+	document.addEventListener( 'input', function ( e ) {
+		const input = e.target;
+		const info = fieldInfo( input );
+		// Ignore the synthetic events setValue() dispatches.
+		if ( ! info || ! e.isTrusted ) {
+			return;
 		}
 
-		if ( $( '.woocommerce-address-fields' ).length || $( '.woocommerce-edit-account' ).length ) {
-			bindRegistration();
+		clearTimeout( timers.get( input ) );
+		timers.set(
+			input,
+			setTimeout( function () {
+				const country = countryFor( info );
+				const value = input.value.trim();
+				if ( ! isEnabled( country ) || value.length < MIN_LENGTH ) {
+					closeDropdown();
+					return;
+				}
+				HANDLERS[ info.field ]( input, info, country, value );
+			}, DEBOUNCE_MS )
+		);
+	} );
+
+	document.addEventListener( 'keydown', function ( e ) {
+		if ( ! open || e.target !== open.input ) {
+			return;
+		}
+		const count = open.items.length;
+		switch ( e.key ) {
+			case 'ArrowDown':
+				e.preventDefault();
+				setActive( ( open.active + 1 ) % count );
+				break;
+			case 'ArrowUp':
+				e.preventDefault();
+				setActive( open.active <= 0 ? count - 1 : open.active - 1 );
+				break;
+			case 'Enter':
+				if ( open.active >= 0 ) {
+					e.preventDefault(); // pick the suggestion, don't submit the form
+					choose( open.active );
+				}
+				break;
+			case 'Escape':
+				e.preventDefault();
+				closeDropdown();
+				break;
+			case 'Tab':
+				closeDropdown();
+				break;
 		}
 	} );
 
-} )( jQuery );
+	document.addEventListener( 'focusout', function ( e ) {
+		if ( open && e.target === open.input ) {
+			closeDropdown();
+		}
+	} );
+
+	window.addEventListener( 'resize', function () {
+		if ( open ) {
+			position( open.input, open.list );
+		}
+	} );
+} )();

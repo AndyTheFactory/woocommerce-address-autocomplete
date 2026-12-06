@@ -1,14 +1,17 @@
 === AddressPerfect for WooCommerce ===
 Contributors:       addressperfect
 Tags:               woocommerce, address autocomplete, postal code, address validation, checkout
-Requires at least:  6.0
-Tested up to:       6.5
+Requires at least:  6.5
+Tested up to:       7.1
 Requires PHP:       7.4
+Requires Plugins:   woocommerce
+WC requires at least: 8.3
+WC tested up to:    11.3
 Stable tag:         1.0.0
-License:            GPL-2.0-or-later
-License URI:        https://www.gnu.org/licenses/gpl-2.0.html
+License:            MIT
+License URI:        https://opensource.org/licenses/MIT
 
-Address autocomplete and validation for WooCommerce checkout and registration using the AddressPerfect RapidAPI services.
+Address autocomplete and validation for the WooCommerce checkout (classic and block) using the AddressPerfect RapidAPI services.
 
 == Description ==
 
@@ -16,9 +19,20 @@ AddressPerfect for WooCommerce integrates the [AddressPerfect RapidAPI](https://
 
 **Features**
 
-* Live autocomplete for postcode, city and street fields on the checkout page and the My Account → Edit Address page.
-* Autocomplete results are fetched server-side through a secured AJAX proxy — your RapidAPI key is never exposed to the browser.
-* Optional server-side address validation before an order is placed. Orders with addresses that cannot be verified are blocked with a friendly error message.
+* Works with both the **block checkout** (the default since WooCommerce 8.3) and the classic `[woocommerce_checkout]` shortcode checkout.
+* Live suggestions for the postcode, city and street fields on the checkout and on My Account → Addresses → Edit.
+  * Picking a postcode fills the city when the postcode belongs to exactly one city.
+  * Typing a street before postcode and city searches full addresses and fills street, postcode and city in one go. Once postcode or city is known, street suggestions are limited to that place. A house number you already typed is kept.
+  * Keyboard support (Up/Down, Enter, Escape) and ARIA combobox/listbox markup.
+* All API calls go through a nonce-protected AJAX proxy on your server: your RapidAPI key never reaches the browser.
+* Optional server-side validation when the order is placed:
+  * address not found (Flag 0): the order is blocked with an error message;
+  * address found with corrections (Flag 2): the customer gets a notice with the corrected address, the order is not blocked;
+  * street not found but postcode and city valid (Flag 3): notice, the order is not blocked;
+  * Flag 2 and 3 messages are also saved as an order note;
+  * if the API cannot be reached, the order goes through (fail open).
+* House numbers are read from the end of the street line ("Hauptstr. 12a") or from the start ("12 rue de la Paix", tried first for France and Belgium). If the street line has no number and Address line 2 holds only a house number, that is used.
+* Compatible with High-Performance Order Storage (HPOS).
 * Supports 8 European countries out of the box:
 
 | Country     | Code |
@@ -32,13 +46,11 @@ AddressPerfect for WooCommerce integrates the [AddressPerfect RapidAPI](https://
 | Czech Republic | CZ |
 | Slovakia    | SK   |
 
-* Designed for easy extension: adding a new country requires only a single line in the `COUNTRY_HOSTS` constant inside `includes/class-addressperfect-api.php`.
-
 **Requirements**
 
-* WordPress 6.0+
-* WooCommerce (any recent version)
-* A [RapidAPI](https://rapidapi.com) account with an active subscription to the AddressPerfect services for the countries you want to use.
+* WordPress 6.5+
+* WooCommerce 8.3+
+* A [RapidAPI](https://rapidapi.com) account with an active subscription to the AddressPerfect API for each country you enable (each country is a separate RapidAPI API).
 
 == Installation ==
 
@@ -54,8 +66,14 @@ AddressPerfect for WooCommerce integrates the [AddressPerfect RapidAPI](https://
 Navigate to **WooCommerce → Settings → AddressPerfect**:
 
 * **RapidAPI Key** – Your personal API key from rapidapi.com.
-* **Enabled Countries** – Multi-select list of the countries you want to activate. Only countries that are enabled here will show autocomplete suggestions on the checkout page.
-* **Validate Address on Order** – When checked, the billing and shipping address are validated against the API before the order is accepted. If the address returns Flag = 0 (not found), the customer sees an error message and must correct the address before proceeding.
+* **Enabled Countries** – The countries for which suggestions and validation are active. Other countries are left alone.
+* **Validate Address on Order** – Validate the billing address (and the shipping address when it differs) on the server when the order is placed, as described above.
+
+== Block checkout notes ==
+
+* Suggestions attach to the block checkout's address fields without changing the checkout page; no block needs to be added in the editor.
+* Validation runs in the Store API (`woocommerce_store_api_checkout_update_order_from_request`) before payment. A not-found address returns an error that the checkout block shows above the Place Order button.
+* Flag 2 and 3 notices are always added as order notes. Whether the customer also sees them on the order confirmation page depends on the theme displaying WooCommerce notices there.
 
 == Adding a New Country ==
 
@@ -67,25 +85,33 @@ Navigate to **WooCommerce → Settings → AddressPerfect**:
 'PT' => 'addressperfect-portuguese-streets.p.rapidapi.com',
 ```
 
-That's all — the settings page and the frontend will automatically pick up the new entry.
+The settings page and the frontend pick up the new entry automatically.
 
 == Frequently Asked Questions ==
 
 = Where do I get a RapidAPI key? =
 
-Sign up at https://rapidapi.com, search for "AddressPerfect", and subscribe to the plan that covers the countries you need.
+Sign up at https://rapidapi.com, search for "AddressPerfect", and subscribe to the API for each country you need.
+
+= Is my RapidAPI key exposed to customers? =
+
+No. The key is stored in the WordPress options table and only used by your server. The browser talks to `admin-ajax.php`, which forwards the request to RapidAPI with the key added server-side. The settings field is a password field.
 
 = Will autocomplete slow down my checkout page? =
 
-All API requests are debounced (300 ms) and only fire once the user has typed at least 2 characters, so the impact on perceived performance is minimal.
+Requests are debounced (300 ms), only fire after 2 characters (3 for the full-address search), and an outdated request is cancelled when the customer keeps typing.
 
 = What happens if the API is unreachable? =
 
-Autocomplete gracefully degrades — if the request fails, no dropdown is shown and the customer can still type the address manually. Server-side validation also fails open: if the API cannot be reached, the order is allowed through.
+No suggestions are shown and the customer types the address manually. Server-side validation fails open: the order is allowed through.
 
-= Can I use this on the registration page? =
+= Does it work on the registration form? =
 
-Yes. The plugin also activates on the WooCommerce My Account → Edit Address page.
+No. WooCommerce's registration form has no address fields. Suggestions are available on the checkout and on My Account → Addresses → Edit.
+
+= What is removed when I delete the plugin? =
+
+Deleting the plugin from the Plugins screen removes its three options (API key, enabled countries, validation setting).
 
 == Changelog ==
 

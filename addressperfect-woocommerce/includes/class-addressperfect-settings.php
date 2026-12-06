@@ -85,7 +85,7 @@ class AddressPerfect_Settings {
 			[
 				'title'   => __( 'Validate Address on Order', 'addressperfect-woocommerce' ),
 				'type'    => 'checkbox',
-				'desc'    => __( 'Run a server-side address validation when the customer places an order. The order will be blocked if the address cannot be verified (Flag = 0).', 'addressperfect-woocommerce' ),
+				'desc'    => __( 'Validate the address on the server when the customer places an order (classic and block checkout). The order is blocked only if the address is not found (Flag 0); a corrected address (Flag 2) or an unknown street (Flag 3) is shown as a notice and saved as an order note. If the API is unreachable the order goes through.', 'addressperfect-woocommerce' ),
 				'id'      => self::OPTION_VALIDATE_ON_SAVE,
 				'default' => 'yes',
 			],

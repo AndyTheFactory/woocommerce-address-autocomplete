@@ -1,0 +1,73 @@
+# AddressPerfect for WooCommerce – quickstart. See README.md in this folder.
+#   cp .env.example .env   # add your RapidAPI key
+#   docker compose up -d   # then wait for the `setup` service to exit
+name: addressperfect-woocommerce
+
+x-db-env: &db-env
+  WORDPRESS_DB_HOST: db
+  WORDPRESS_DB_NAME: wordpress
+  WORDPRESS_DB_USER: wordpress
+  WORDPRESS_DB_PASSWORD: wordpress
+
+x-wp-volumes: &wp-volumes
+  - wordpress:/var/www/html
+  - ../addressperfect-woocommerce:/var/www/html/wp-content/plugins/addressperfect-woocommerce:ro
+
+services:
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wordpress
+      MARIADB_PASSWORD: wordpress
+      MARIADB_ROOT_PASSWORD: root
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      retries: 30
+
+  wordpress:
+    image: wordpress:php8.3-apache
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8081:80"
+    environment:
+      <<: *db-env
+      WORDPRESS_DEBUG: "1"
+      WORDPRESS_CONFIG_EXTRA: |
+        define( 'WP_DEBUG_LOG', true );
+        define( 'WP_DEBUG_DISPLAY', false );
+    volumes: *wp-volumes
+
+  # One-shot: installs WordPress + WooCommerce and configures the demo store. Safe to re-run.
+  setup:
+    image: wordpress:cli-php8.3
+    user: "33:33" # www-data of the apache image, so files written here stay writable for WordPress
+    depends_on:
+      db:
+        condition: service_healthy
+      wordpress:
+        condition: service_started
+    environment:
+      <<: *db-env
+      HOME: /tmp
+      SITE_URL: http://localhost:8081
+      WP_ADMIN_USER: ${WP_ADMIN_USER:-admin}
+      WP_ADMIN_PASSWORD: ${WP_ADMIN_PASSWORD:-admin}
+      WP_ADMIN_EMAIL: ${WP_ADMIN_EMAIL:-admin@example.com}
+      RAPIDAPI_KEY: ${RAPIDAPI_KEY:-}
+      ADDRESSPERFECT_COUNTRIES: ${ADDRESSPERFECT_COUNTRIES:-DE,AT,CH}
+    volumes:
+      - wordpress:/var/www/html
+      - ../addressperfect-woocommerce:/var/www/html/wp-content/plugins/addressperfect-woocommerce:ro
+      - ./setup.sh:/setup.sh:ro
+    entrypoint: ["sh", "/setup.sh"]
+    restart: "no"
+
+volumes:
+  db:
+  wordpress:

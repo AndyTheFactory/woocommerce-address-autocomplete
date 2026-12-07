@@ -26,6 +26,15 @@ wp plugin activate woocommerce addressperfect-woocommerce
 
 WC="--user=$WP_ADMIN_USER"
 
+# Site language (WP_LOCALE, default en_US): installs the WordPress and WooCommerce language packs.
+# The plugin's own translations ship in its languages/ folder.
+WP_LOCALE="${WP_LOCALE:-en_US}"
+if [ "$WP_LOCALE" != "en_US" ]; then
+  wp language core install "$WP_LOCALE" || echo "WARNING: no WordPress language pack for $WP_LOCALE" >&2
+  wp language plugin install woocommerce "$WP_LOCALE" || echo "WARNING: no WooCommerce language pack for $WP_LOCALE" >&2
+fi
+wp site switch-language "$WP_LOCALE"
+
 # Store basics: Germany / EUR, live (not "coming soon"), skip the onboarding wizard.
 wp option update woocommerce_default_country 'DE:DE-BE'
 wp option update woocommerce_store_address 'Unter den Linden 1'

@@ -1,0 +1,153 @@
+# AddressPerfect for WooCommerce translation file.
+# This file is distributed under the MIT license.
+msgid ""
+msgstr ""
+"Project-Id-Version: AddressPerfect for WooCommerce 1.0.0\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: cs_CZ\n"
+"Plural-Forms: nplurals=3; plural=(n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2;\n"
+"X-Domain: addressperfect-woocommerce\n"
+
+#. translators: Description of the plugin
+#: addressperfect-woocommerce.php
+msgid "Address autocomplete and validation for the WooCommerce checkout (classic and block) using the AddressPerfect RapidAPI services."
+msgstr "Našeptávač adres a ověření adres pro pokladnu WooCommerce (klasickou i blokovou) pomocí služeb AddressPerfect na RapidAPI."
+
+#: addressperfect-woocommerce.php
+msgid "AddressPerfect for WooCommerce requires WooCommerce to be installed and active."
+msgstr "AddressPerfect pro WooCommerce vyžaduje nainstalovaný a aktivní WooCommerce."
+
+#. translators: Settings tab title
+#: includes/class-addressperfect-settings.php
+msgid "AddressPerfect"
+msgstr "AddressPerfect"
+
+#: includes/class-addressperfect-settings.php
+msgid "AddressPerfect Settings"
+msgstr "Nastavení AddressPerfect"
+
+#: includes/class-addressperfect-settings.php
+msgid "Configure the AddressPerfect address autocomplete and validation service."
+msgstr "Nastavte službu AddressPerfect pro našeptávání a ověřování adres."
+
+#: includes/class-addressperfect-settings.php
+msgid "RapidAPI Key"
+msgstr "Klíč RapidAPI"
+
+#: includes/class-addressperfect-settings.php
+msgid "Your RapidAPI key for the AddressPerfect services. Find it at rapidapi.com."
+msgstr "Váš klíč RapidAPI pro služby AddressPerfect. Najdete ho na rapidapi.com."
+
+#: includes/class-addressperfect-settings.php
+msgid "Enabled Countries"
+msgstr "Povolené země"
+
+#: includes/class-addressperfect-settings.php
+msgid "Select the countries for which autocomplete and validation should be activated. You must have an active RapidAPI subscription for each selected country."
+msgstr "Vyberte země, pro které se má našeptávání a ověřování aktivovat. Pro každou vybranou zemi potřebujete aktivní předplatné RapidAPI."
+
+#: includes/class-addressperfect-settings.php
+msgid "Validate Address on Order"
+msgstr "Ověřit adresu při objednávce"
+
+#: includes/class-addressperfect-settings.php
+msgid "Validate the address on the server when the customer places an order (classic and block checkout) or saves it in My Account. A corrected address (Flag 2) rated at least the minimum below replaces the address as entered, in the order and in the customer's saved address, with an order note. The order is blocked if the address is not found (Flag 0) or the correction is rated below the minimum (\"Did you mean ...?\"). An unknown street with a valid postcode and city (Flag 3) gives a notice and an order note. If the API is unreachable the address is stored as entered."
+msgstr "Ověří adresu na serveru, když zákazník odešle objednávku (klasická i bloková pokladna) nebo ji uloží v sekci Můj účet. Opravená adresa (Flag 2) s hodnocením alespoň na úrovni níže nastaveného minima nahradí zadanou adresu v objednávce i v uložené adrese zákazníka a přidá se poznámka k objednávce. Objednávka se zablokuje, pokud adresa není nalezena (Flag 0) nebo je oprava hodnocena pod minimem („Mysleli jste …?“). Neznámá ulice při platném PSČ a obci (Flag 3) zobrazí upozornění a přidá poznámku k objednávce. Pokud je API nedostupné, adresa se uloží tak, jak byla zadána."
+
+#: includes/class-addressperfect-settings.php
+msgid "Auto-correct minimum rating"
+msgstr "Minimální hodnocení pro automatickou opravu"
+
+#: includes/class-addressperfect-settings.php
+msgid "0-100. A corrected address (Flag 2) with an overall rating at or above this value is stored automatically; below it the customer is asked to check the address. Each correction's rating is saved in the order note."
+msgstr "0–100. Opravená adresa (Flag 2) s celkovým hodnocením rovným této hodnotě nebo vyšším se uloží automaticky; pod ní je zákazník vyzván, aby adresu zkontroloval. Hodnocení každé opravy se uloží do poznámky k objednávce."
+
+#. translators: Accessible label of the suggestion dropdown at checkout
+#: includes/class-addressperfect-autocomplete.php
+msgid "Address suggestions"
+msgstr "Návrhy adres"
+
+#: includes/class-addressperfect-autocomplete.php
+msgid "Security check failed."
+msgstr "Bezpečnostní kontrola se nezdařila."
+
+#: includes/class-addressperfect-autocomplete.php
+msgid "Unknown action."
+msgstr "Neznámá akce."
+
+#: includes/class-addressperfect-autocomplete.php
+msgid "AddressPerfect is not enabled for this country."
+msgstr "AddressPerfect není pro tuto zemi povolen."
+
+#: includes/class-addressperfect-checkout.php
+msgid "billing address"
+msgstr "fakturační adresa"
+
+#: includes/class-addressperfect-checkout.php
+msgid "shipping address"
+msgstr "doručovací adresa"
+
+#. translators: %s: "billing address" or "shipping address"
+#: includes/class-addressperfect-checkout.php
+#, php-format
+msgid "Your %s could not be verified. Please check the street, house number, postcode and city."
+msgstr "Vaši adresu (%s) se nepodařilo ověřit. Zkontrolujte prosím ulici, číslo domu, PSČ a obec."
+
+#. translators: %s: address proposed by the API
+#: includes/class-addressperfect-checkout.php
+#, php-format
+msgid "Address not found as entered. Did you mean %s?"
+msgstr "Adresa nebyla nalezena v zadaném tvaru. Mysleli jste %s?"
+
+#. translators: 1: "billing address" or "shipping address", 2: postcode and city
+#: includes/class-addressperfect-checkout.php
+#, php-format
+msgid "The street in your %1$s was not found in %2$s. Please check that it is right."
+msgstr "Ulice v adrese (%1$s) nebyla nalezena v lokalitě %2$s. Zkontrolujte prosím, zda je správně."
+
+#. translators: 1: "billing address" or "shipping address", 2: rating details, 3: address as entered, 4: corrected address
+#: includes/class-addressperfect-checkout.php
+#, php-format
+msgid "Address corrected (%1$s, %2$s): %3$s → %4$s"
+msgstr "Adresa opravena (%1$s, %2$s): %3$s → %4$s"
+
+#. translators: 1: "billing address" or "shipping address", 2: corrected address
+#: includes/class-addressperfect-checkout.php
+#, php-format
+msgid "We corrected your %1$s to: %2$s"
+msgstr "Opravili jsme vaši adresu (%1$s) na: %2$s"
+
+#. translators: %d: overall rating 0-100
+#: includes/class-addressperfect-checkout.php
+#, php-format
+msgid "rating %d"
+msgstr "hodnocení %d"
+
+#. translators: 1: overall rating 0-100, 2: street rating 0-100
+#: includes/class-addressperfect-checkout.php
+#, php-format
+msgid "rating %1$d, street %2$d"
+msgstr "hodnocení %1$d, ulice %2$d"
+
+#. translators: %s: country code
+#: includes/class-addressperfect-api.php
+#, php-format
+msgid "AddressPerfect: unsupported country code \"%s\"."
+msgstr "AddressPerfect: nepodporovaný kód země „%s“."
+
+#: includes/class-addressperfect-api.php
+msgid "AddressPerfect: invalid response from the API."
+msgstr "AddressPerfect: neplatná odpověď z API."
+
+#: includes/class-addressperfect-api.php
+msgid "Unknown error"
+msgstr "Neznámá chyba"
+
+#. translators: 1: HTTP status code, 2: error message
+#: includes/class-addressperfect-api.php
+#, php-format
+msgid "AddressPerfect API error (HTTP %1$d): %2$s"
+msgstr "Chyba API AddressPerfect (HTTP %1$d): %2$s"
+

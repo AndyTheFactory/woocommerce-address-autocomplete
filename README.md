@@ -68,6 +68,14 @@ To adapt it, change the plugin files directly: checkout JavaScript in `assets/js
 integration, order validation) in `includes/`. Adding a country is described in
 [`readme.txt`](addressperfect-woocommerce/readme.txt) ("Adding a New Country").
 
+## Translations
+
+The plugin ships translations for German (`de_DE`, `de_DE_formal`, `de_AT`, `de_CH`), French (`fr_FR`, `fr_BE`), Italian (`it_IT`), Dutch (`nl_NL`, `nl_BE`), Czech (`cs_CZ`) and Slovak (`sk_SK`); English is the source language. They cover the admin settings, the checkout messages and order notes, and the suggestion list label.
+
+WordPress picks the file for the site language (Settings → General → Site Language; in the admin, the user's profile language). Only the exact locale file is loaded, so every regional variant has its own file in `addressperfect-woocommerce/languages/`. In the quickstart, set `WP_LOCALE` in `.env` to try a language.
+
+To add a language, copy `languages/addressperfect-woocommerce.pot` to `languages/addressperfect-woocommerce-<locale>.po` (e.g. `-es_ES.po`), translate it (Poedit, Loco Translate) and compile the `.mo` next to it.
+
 ## Checks
 
 ```bash

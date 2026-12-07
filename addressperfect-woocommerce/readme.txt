@@ -90,6 +90,14 @@ Navigate to **WooCommerce → Settings → AddressPerfect**:
 
 The settings page and the frontend pick up the new entry automatically.
 
+== Translations ==
+
+The plugin is translated into German (de_DE, de_DE_formal, de_AT, de_CH), French (fr_FR, fr_BE), Italian (it_IT), Dutch (nl_NL, nl_BE), Czech (cs_CZ) and Slovak (sk_SK). English is the source language.
+
+WordPress loads the translation that matches the site language (Settings -> General -> Site Language) or, in the admin, the user's profile language. Only the exact locale file is used, so each regional variant has its own file in `languages/`. Texts shown at checkout (suggestion list label, messages) follow the site language.
+
+To add a language, copy `languages/addressperfect-woocommerce.pot` to `languages/addressperfect-woocommerce-<locale>.po` (for example `-es_ES.po`), translate it with Poedit or Loco Translate, and save the compiled `.mo` next to it. Contributions are welcome.
+
 == Frequently Asked Questions ==
 
 = Where do I get a RapidAPI key? =

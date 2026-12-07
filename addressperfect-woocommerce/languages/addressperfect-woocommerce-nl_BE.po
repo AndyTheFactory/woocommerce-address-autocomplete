@@ -1,0 +1,153 @@
+# AddressPerfect for WooCommerce translation file.
+# This file is distributed under the MIT license.
+msgid ""
+msgstr ""
+"Project-Id-Version: AddressPerfect for WooCommerce 1.0.0\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: nl_BE\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"X-Domain: addressperfect-woocommerce\n"
+
+#. translators: Description of the plugin
+#: addressperfect-woocommerce.php
+msgid "Address autocomplete and validation for the WooCommerce checkout (classic and block) using the AddressPerfect RapidAPI services."
+msgstr "Adresaanvulling en adresvalidatie voor de WooCommerce-checkout (klassiek en blok) met de AddressPerfect-RapidAPI-diensten."
+
+#: addressperfect-woocommerce.php
+msgid "AddressPerfect for WooCommerce requires WooCommerce to be installed and active."
+msgstr "AddressPerfect voor WooCommerce vereist dat WooCommerce is geïnstalleerd en geactiveerd."
+
+#. translators: Settings tab title
+#: includes/class-addressperfect-settings.php
+msgid "AddressPerfect"
+msgstr "AddressPerfect"
+
+#: includes/class-addressperfect-settings.php
+msgid "AddressPerfect Settings"
+msgstr "AddressPerfect-instellingen"
+
+#: includes/class-addressperfect-settings.php
+msgid "Configure the AddressPerfect address autocomplete and validation service."
+msgstr "Configureer de AddressPerfect-dienst voor adresaanvulling en adresvalidatie."
+
+#: includes/class-addressperfect-settings.php
+msgid "RapidAPI Key"
+msgstr "RapidAPI-sleutel"
+
+#: includes/class-addressperfect-settings.php
+msgid "Your RapidAPI key for the AddressPerfect services. Find it at rapidapi.com."
+msgstr "Uw RapidAPI-sleutel voor de AddressPerfect-diensten. U vindt deze op rapidapi.com."
+
+#: includes/class-addressperfect-settings.php
+msgid "Enabled Countries"
+msgstr "Ingeschakelde landen"
+
+#: includes/class-addressperfect-settings.php
+msgid "Select the countries for which autocomplete and validation should be activated. You must have an active RapidAPI subscription for each selected country."
+msgstr "Selecteer de landen waarvoor aanvulling en validatie moeten worden geactiveerd. Voor elk geselecteerd land hebt u een actief RapidAPI-abonnement nodig."
+
+#: includes/class-addressperfect-settings.php
+msgid "Validate Address on Order"
+msgstr "Adres valideren bij bestelling"
+
+#: includes/class-addressperfect-settings.php
+msgid "Validate the address on the server when the customer places an order (classic and block checkout) or saves it in My Account. A corrected address (Flag 2) rated at least the minimum below replaces the address as entered, in the order and in the customer's saved address, with an order note. The order is blocked if the address is not found (Flag 0) or the correction is rated below the minimum (\"Did you mean ...?\"). An unknown street with a valid postcode and city (Flag 3) gives a notice and an order note. If the API is unreachable the address is stored as entered."
+msgstr "Valideert het adres op de server wanneer de klant een bestelling plaatst (klassieke en blok-checkout) of het opslaat in Mijn account. Een gecorrigeerd adres (Flag 2) met een score van ten minste het hieronder ingestelde minimum vervangt het ingevoerde adres, in de bestelling en in het opgeslagen adres van de klant, met een bestelnotitie. De bestelling wordt geblokkeerd als het adres niet wordt gevonden (Flag 0) of de correctie onder het minimum scoort („Bedoelde u …?”). Een onbekende straat met een geldige postcode en plaats (Flag 3) geeft een melding en een bestelnotitie. Als de API onbereikbaar is, wordt het adres opgeslagen zoals ingevoerd."
+
+#: includes/class-addressperfect-settings.php
+msgid "Auto-correct minimum rating"
+msgstr "Minimale score voor automatische correctie"
+
+#: includes/class-addressperfect-settings.php
+msgid "0-100. A corrected address (Flag 2) with an overall rating at or above this value is stored automatically; below it the customer is asked to check the address. Each correction's rating is saved in the order note."
+msgstr "0-100. Een gecorrigeerd adres (Flag 2) met een totaalscore op of boven deze waarde wordt automatisch opgeslagen; eronder wordt de klant gevraagd het adres te controleren. De score van elke correctie wordt opgeslagen in de bestelnotitie."
+
+#. translators: Accessible label of the suggestion dropdown at checkout
+#: includes/class-addressperfect-autocomplete.php
+msgid "Address suggestions"
+msgstr "Adressuggesties"
+
+#: includes/class-addressperfect-autocomplete.php
+msgid "Security check failed."
+msgstr "Beveiligingscontrole mislukt."
+
+#: includes/class-addressperfect-autocomplete.php
+msgid "Unknown action."
+msgstr "Onbekende actie."
+
+#: includes/class-addressperfect-autocomplete.php
+msgid "AddressPerfect is not enabled for this country."
+msgstr "AddressPerfect is niet ingeschakeld voor dit land."
+
+#: includes/class-addressperfect-checkout.php
+msgid "billing address"
+msgstr "factuuradres"
+
+#: includes/class-addressperfect-checkout.php
+msgid "shipping address"
+msgstr "verzendadres"
+
+#. translators: %s: "billing address" or "shipping address"
+#: includes/class-addressperfect-checkout.php
+#, php-format
+msgid "Your %s could not be verified. Please check the street, house number, postcode and city."
+msgstr "Uw %s kon niet worden geverifieerd. Controleer de straat, het huisnummer, de postcode en de plaats."
+
+#. translators: %s: address proposed by the API
+#: includes/class-addressperfect-checkout.php
+#, php-format
+msgid "Address not found as entered. Did you mean %s?"
+msgstr "Adres niet gevonden zoals ingevoerd. Bedoelde u %s?"
+
+#. translators: 1: "billing address" or "shipping address", 2: postcode and city
+#: includes/class-addressperfect-checkout.php
+#, php-format
+msgid "The street in your %1$s was not found in %2$s. Please check that it is right."
+msgstr "De straat in uw %1$s is niet gevonden in %2$s. Controleer of deze klopt."
+
+#. translators: 1: "billing address" or "shipping address", 2: rating details, 3: address as entered, 4: corrected address
+#: includes/class-addressperfect-checkout.php
+#, php-format
+msgid "Address corrected (%1$s, %2$s): %3$s → %4$s"
+msgstr "Adres gecorrigeerd (%1$s, %2$s): %3$s → %4$s"
+
+#. translators: 1: "billing address" or "shipping address", 2: corrected address
+#: includes/class-addressperfect-checkout.php
+#, php-format
+msgid "We corrected your %1$s to: %2$s"
+msgstr "We hebben uw %1$s gecorrigeerd naar: %2$s"
+
+#. translators: %d: overall rating 0-100
+#: includes/class-addressperfect-checkout.php
+#, php-format
+msgid "rating %d"
+msgstr "score %d"
+
+#. translators: 1: overall rating 0-100, 2: street rating 0-100
+#: includes/class-addressperfect-checkout.php
+#, php-format
+msgid "rating %1$d, street %2$d"
+msgstr "score %1$d, straat %2$d"
+
+#. translators: %s: country code
+#: includes/class-addressperfect-api.php
+#, php-format
+msgid "AddressPerfect: unsupported country code \"%s\"."
+msgstr "AddressPerfect: niet-ondersteunde landcode „%s”."
+
+#: includes/class-addressperfect-api.php
+msgid "AddressPerfect: invalid response from the API."
+msgstr "AddressPerfect: ongeldig antwoord van de API."
+
+#: includes/class-addressperfect-api.php
+msgid "Unknown error"
+msgstr "Onbekende fout"
+
+#. translators: 1: HTTP status code, 2: error message
+#: includes/class-addressperfect-api.php
+#, php-format
+msgid "AddressPerfect API error (HTTP %1$d): %2$s"
+msgstr "AddressPerfect-API-fout (HTTP %1$d): %2$s"
+

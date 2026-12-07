@@ -7,7 +7,7 @@ plugin installed, configured and ready to try on the checkout. Needs Docker with
 
 ```bash
 cd woocommerce/quickstart
-cp .env.example .env            # 1. set RAPIDAPI_KEY (and ADDRESSPERFECT_COUNTRIES / ADDRESSPERFECT_MIN_RATING if needed)
+cp .env.example .env            # 1. set RAPIDAPI_KEY (and ADDRESSPERFECT_COUNTRIES / ADDRESSPERFECT_MIN_RATING / WP_LOCALE if needed)
 docker compose up -d            # 2. start MariaDB, WordPress and the one-shot `setup` service
 docker compose logs -f setup    # 3. wait for "Setup done." (first run downloads WooCommerce, ~1 min)
 ```
@@ -78,3 +78,7 @@ Run `docker compose down -v && docker compose up -d` to get the block checkout b
 docker compose down       # stop, keep the store
 docker compose down -v    # stop and delete the database and WordPress volumes
 ```
+
+## Site language
+
+Set `WP_LOCALE` in `.env` (e.g. `de_DE`, `fr_FR`, `it_IT`, `nl_NL`, `cs_CZ`, `sk_SK`) and run `docker compose up -d` again (or `docker compose run --rm setup`). Setup downloads the WordPress and WooCommerce language packs and switches the site language; the plugin's own translations are already included. Default is `en_US`.
